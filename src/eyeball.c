@@ -10,7 +10,25 @@ int
 updatepwd(const char *loc, char **fp) {
   int n;
   size_t newl;
-  char *tmp;
+  char *tmp, *up;
+  if (!strncmp(loc, ".", 2*sizeof(char))) {
+    n = scandir(*fp, &entries, NULL, alphasort);
+    return n;
+  }
+  if (!strncmp(loc, "..", 2*sizeof(char))) {
+    up = strrchr(*fp, '/');
+    if (up != NULL && up != *fp) {
+      newl = up - *fp;
+      tmp = calloc(newl+1, sizeof(char));
+      strncpy(tmp, *fp, newl);
+    } else {
+      tmp = strdup("/");
+    }
+    n = scandir(tmp, &entries, NULL, alphasort);
+    free(*fp);
+    *fp = tmp;
+    return n;
+  }
   newl = strlen(*fp) + strlen(loc) + 2;
   tmp = calloc(newl, sizeof(char));
   snprintf(tmp, newl, "%s/%s", *fp, loc);
@@ -18,13 +36,12 @@ updatepwd(const char *loc, char **fp) {
   if (n < 0) { perror("scandir"); } 
   free(*fp);
   *fp = tmp;
-  fprintf(stderr, "%s\n", *fp);
   return n;
 }
 
 int
 main() {
-  int n, ni, y, x, hwy, hwx, index, k;
+  int n, ni, y, x, hwy, hwx, index, k, q;
   char *pwd;
   pwd = strdup("");
   n = updatepwd("/", &pwd);
@@ -42,7 +59,8 @@ main() {
   init_pair(1, COLOR_WHITE, COLOR_BLUE);
   init_pair(2, COLOR_BLUE, COLOR_WHITE);
   index = 0;
-  while (1) {
+  q = 0;
+  while (!q) {
     erase();
     attron(COLOR_PAIR(1));
     getmaxyx(stdscr, y, x);
@@ -71,10 +89,10 @@ main() {
         break;
       case 'q':
       case 27 /* Escape */:
-        goto escape;
+        q = 1;
+        break;
     }
   }
-escape:
   endwin();
   echo();
   for (ni = 0; ni < n && ni < y; ni++) {
