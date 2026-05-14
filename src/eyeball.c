@@ -1,15 +1,33 @@
 #include <ncurses.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <dirent.h>
 
 struct dirent **entries;
 
 int
+updatepwd(const char *loc, char **fp) {
+  int n;
+  size_t newl;
+  char *tmp;
+  newl = strlen(*fp) + strlen(loc) + 2;
+  tmp = calloc(newl, sizeof(char));
+  snprintf(tmp, newl, "%s/%s", *fp, loc);
+  n = scandir(tmp, &entries, NULL, alphasort);
+  if (n < 0) { perror("scandir"); } 
+  free(*fp);
+  *fp = tmp;
+  fprintf(stderr, "%s\n", *fp);
+  return n;
+}
+
+int
 main() {
   int n, ni, y, x, hwy, hwx, index, k;
-  n = scandir("/", &entries, NULL, alphasort);
-  if (n < 0) { perror("scandir"); }
+  char *pwd;
+  pwd = strdup("");
+  n = updatepwd("/", &pwd);
   initscr();
   noecho();
   cbreak();
@@ -25,11 +43,12 @@ main() {
   init_pair(2, COLOR_BLUE, COLOR_WHITE);
   index = 0;
   while (1) {
+    erase();
     attron(COLOR_PAIR(1));
     getmaxyx(stdscr, y, x);
-    hwy = (int)(y * 0.5);
-    hwx = (int)(x * 0.5) - 6;
-    mvwprintw(stdscr, hwy, hwx, "Hello world!");
+    hwy = y-1;
+    hwx = (int)(x * 0.75) - 6;
+    mvwprintw(stdscr, hwy, hwx, "%s", pwd);
     for (ni = 0; ni < n && ni < y; ni++) {
       if (ni == index) { attroff(COLOR_PAIR(1)); attron(COLOR_PAIR(2)); }
       mvwprintw(stdscr, ni, 2, "%s", entries[ni]->d_name);
@@ -40,11 +59,15 @@ main() {
     attroff(COLOR_PAIR(1));
     k = getch();
     switch (k) {
+      case '\n':
+        n =updatepwd(entries[index]->d_name, &pwd);
+        index = 0;
+        break;
       case KEY_UP:
-        index--;
+        if (index > 0) { index--; }
         break;
       case KEY_DOWN:
-        index++;
+        if (index < n - 1) { index++; }
         break;
       case 'q':
       case 27 /* Escape */:
@@ -53,9 +76,11 @@ main() {
   }
 escape:
   endwin();
+  echo();
   for (ni = 0; ni < n && ni < y; ni++) {
     free(entries[ni]);
   }
   free(entries);
+  free(pwd);
   return 0;
 }
